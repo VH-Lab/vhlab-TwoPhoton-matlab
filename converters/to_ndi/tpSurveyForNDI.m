@@ -63,7 +63,7 @@ closer = onCleanup(@() fclose(fid));
 
 P = @(varargin) localPrint(fid,varargin{:});
 
-P('TPSURVEYFORNDI report, version 1');
+P('TPSURVEYFORNDI report, version 2');
 P('Experiment: %s', expname);
 P('Path: %s', exppath);
 P('MATLAB: %s', version);
@@ -490,6 +490,51 @@ for t=1:numel(checkdirs),
 	if ~found && ismember(td,slicedirs),
 		P('    %s: in the slice list but NO saved response or raw files', td);
 	end;
+end;
+
+P(' ');
+P('    ===== 6. DO THE STACK''S CELLS AND CHANGES AGREE WITH THE SAVED FILES? (%s) =====', stackname);
+try,
+	nonemptybeyond = 0;
+	if isfield(st,'changes'),
+		for i=(numel(st.celllist)+1):numel(st.changes),
+			if ~isempty(st.changes{i}), nonemptybeyond = nonemptybeyond + 1; end;
+		end;
+	end;
+	P('    non-empty change entries beyond the end of the cell list: %d', nonemptybeyond);
+	cells = tpStackCellInfo(fullfile(sdir,stackfile), exppath);
+	shifts = [];
+	for i=1:numel(cells),
+		for r=1:numel(cells(i).recordings),
+			shifts(end+1) = sqrt((cells(i).recordings(r).x-mean(st.celllist(i).xi(:)))^2 + ...
+				(cells(i).recordings(r).y-mean(st.celllist(i).yi(:)))^2); %#ok<AGROW>
+		end;
+	end;
+	if ~isempty(shifts),
+		P('    distance (pixels) between a cell''s outline in a recording and where it was drawn: median %.1f, 95th percentile %.1f, max %.1f', ...
+			median(shifts), prctile(shifts,95), max(shifts));
+	end;
+	for t=1:numel(slicedirs),
+		td = slicedirs{t};
+		expected = {}; notpresent = 0;
+		for i=1:numel(cells),
+			r = find(strcmp({cells(i).recordings.dirname},td),1);
+			if isempty(r), continue; end;
+			if cells(i).recordings(r).present, expected{end+1} = cells(i).name; else, notpresent = notpresent + 1; end; %#ok<AGROW>
+		end;
+		[respfile,rawfile] = tpStackSavedFilenames(fullfile(sdir,stackfile), td, exppath);
+		line = sprintf('    %s: stack says %d cells present, %d marked not present', td, numel(expected), notpresent);
+		files = {respfile,rawfile}; kinds = {'responses','raw'};
+		for k=1:2,
+			if isempty(files{k}), line = [line sprintf('; %s file: none', kinds{k})]; continue; end; %#ok<AGROW>
+			g = load(files{k},'-mat','listofcellnames');
+			line = [line sprintf('; %s file: %d cells (%d not expected, %d expected but missing)', kinds{k}, ...
+				numel(g.listofcellnames), numel(setdiff(g.listofcellnames,expected)), numel(setdiff(expected,g.listofcellnames)))]; %#ok<AGROW>
+		end;
+		P(line);
+	end;
+catch err,
+	P('    ***ERROR in section 6: %s', err.message);
 end;
 end % localSurveyStack
 
