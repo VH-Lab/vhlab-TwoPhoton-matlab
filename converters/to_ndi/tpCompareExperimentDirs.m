@@ -50,6 +50,8 @@ istif = @(c) ~cellfun(@isempty,regexpi(c,'\.tiff?$','once'));
 P('A: %d files (%d TIFFs); B: %d files (%d TIFFs)', numel(fa), sum(istif(fa)), numel(fb), sum(istif(fb)));
 onlyA = setdiff(fa,fb); onlyB = setdiff(fb,fa);
 P('TIFFs only in A: %d; TIFFs only in B: %d', sum(istif(onlyA)), sum(istif(onlyB)));
+P('TIFFs only in A, by directory: %s', localCounts(cellfun(@fileparts,onlyA(istif(onlyA)),'UniformOutput',false)));
+P('TIFFs only in B, by directory: %s', localCounts(cellfun(@fileparts,onlyB(istif(onlyB)),'UniformOutput',false)));
 onlyA = onlyA(~istif(onlyA)); onlyB = onlyB(~istif(onlyB));
 P('Other files only in A (%d):', numel(onlyA));
 for i=1:numel(onlyA), k = find(strcmp(onlyA{i},fa),1); P('   %-70s %10d bytes  %s', onlyA{i}, sa(k), da{k}); end;
@@ -59,7 +61,7 @@ for i=1:numel(onlyB), k = find(strcmp(onlyB{i},fb),1); P('   %-70s %10d bytes  %
 differ = find(sa(ia)~=sb(ib));
 tifdiffer = istif(common(differ));
 P('Files in both with different sizes: %d (%d of them TIFFs)', numel(differ), sum(tifdiffer));
-for i=differ(~tifdiffer)',
+for i=differ(:)', % TIFFs included: a TIFF that differs in size is worth seeing
 	P('   %-70s A: %10d bytes %s | B: %10d bytes %s', common{i}, sa(ia(i)), da{ia(i)}, sb(ib(i)), db{ib(i)});
 end;
 samesize = find(sa(ia)==sb(ib) & ~istif(common));
