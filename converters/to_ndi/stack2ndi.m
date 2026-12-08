@@ -117,7 +117,12 @@ for t=1:numel(T),
 
 	% load responses, add responses from all cells recorded here
 
-	resp_struct = load([getpathname(ds) filesep T{t} filesep sitename '_' T{t} '.mat']);
+	% responses may be in the test directory (newer) or next to the stack file (older)
+	respfile = tpStackSavedFilenames(tpstack_file, T{t}, S.path());
+	if isempty(respfile),
+		error(['Could not find saved responses for stack ' sitename ' and directory ' T{t} '.']);
+	end;
+	resp_struct = load(respfile,'-mat');
 
 	stim_response_doc = {};
 	for i=1:numel(resp_struct.listofcellnames),
